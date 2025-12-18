@@ -59,12 +59,9 @@ import type {
   Theme,
   SelectionLabelStatus,
   SelectionLabelInstance,
-  AgentSession,
-  AgentOptions,
   UpdatableOptions,
 } from "./types.js";
 import { mergeTheme, deepMergeTheme } from "./theme.js";
-import { createAgentManager } from "./agent.js";
 
 const onIdle = (callback: () => void) => {
   if ("scheduler" in globalThis) {
@@ -205,25 +202,7 @@ export const init = (rawOptions?: Options): ReactGrabAPI => {
     const [frozenElement, setFrozenElement] = createSignal<Element | null>(
       null,
     );
-    const [hasAgentProvider, setHasAgentProvider] = createSignal(
-      Boolean(options.agent?.provider),
-    );
-    const [isAgentConnected, setIsAgentConnected] = createSignal(false);
-    const [supportsUndo, setSupportsUndo] = createSignal(
-      Boolean(options.agent?.provider?.undo),
-    );
-    const [supportsFollowUp, setSupportsFollowUp] = createSignal(
-      Boolean(options.agent?.provider?.supportsFollowUp),
-    );
-    const [dismissButtonText, setDismissButtonText] = createSignal(
-      options.agent?.provider?.dismissButtonText,
-    );
-    const [replySessionId, setReplySessionId] = createSignal<string | null>(
-      null,
-    );
-    const [replyToPrompt, setReplyToPrompt] = createSignal<string | null>(null);
     const [isPendingDismiss, setIsPendingDismiss] = createSignal(false);
-    const [isPendingAgentAbort, setIsPendingAgentAbort] = createSignal(false);
 
     const elementInputCache = new WeakMap<Element, string>();
 
@@ -691,12 +670,7 @@ export const init = (rawOptions?: Options): ReactGrabAPI => {
       ),
     );
 
-    createEffect(
-      on(
-        () => viewportVersion(),
-        () => agentManager.updateSessionBoundsOnViewportChange(),
-      ),
-    );
+
 
     createEffect(
       on(
@@ -969,44 +943,7 @@ export const init = (rawOptions?: Options): ReactGrabAPI => {
       options.onDeactivate?.();
     };
 
-    const restoreInputFromSession = (
-      session: AgentSession,
-      element: Element | undefined,
-    ) => {
-      if (element && document.contains(element)) {
-        const rect = element.getBoundingClientRect();
-        const centerY = rect.top + rect.height / 2;
 
-        setMouseX(session.position.x);
-        setMouseY(centerY);
-        setFrozenElement(element);
-        setInputText(session.context.prompt);
-        setIsInputExpanded(true);
-        setIsInputMode(true);
-        setIsToggleMode(true);
-        setIsToggleFrozen(true);
-
-        if (!isActivated()) {
-          activateRenderer();
-        }
-      }
-    };
-
-    const agentOptions = options.agent
-      ? {
-          ...options.agent,
-          onAbort: (session: AgentSession, element: Element | undefined) => {
-            options.agent?.onAbort?.(session, element);
-            restoreInputFromSession(session, element);
-          },
-          onUndo: (session: AgentSession, element: Element | undefined) => {
-            options.agent?.onUndo?.(session, element);
-            restoreInputFromSession(session, element);
-          },
-        }
-      : undefined;
-
-    const agentManager = createAgentManager(agentOptions);
 
     const handleInputChange = (value: string) => {
       setInputText(value);
@@ -1027,24 +964,7 @@ export const init = (rawOptions?: Options): ReactGrabAPI => {
       const currentX = bounds.x + bounds.width / 2;
       const currentY = bounds.y + bounds.height / 2;
 
-      if (hasAgentProvider() && prompt) {
-        elementInputCache.delete(element);
-        deactivateRenderer();
 
-        const currentReplySessionId = replySessionId();
-        setReplySessionId(null);
-        setReplyToPrompt(null);
-
-        void agentManager.startSession({
-          element,
-          prompt,
-          position: { x: labelPositionX, y: currentY },
-          selectionBounds: bounds,
-          sessionId: currentReplySessionId ?? undefined,
-        });
-
-        return;
-      }
 
       setMouseX(currentX);
       setMouseY(currentY);
@@ -1088,13 +1008,12 @@ export const init = (rawOptions?: Options): ReactGrabAPI => {
       }
 
       setIsPendingDismiss(false);
-      setReplySessionId(null);
+
       deactivateRenderer();
     };
 
     const handleConfirmDismiss = () => {
       setIsPendingDismiss(false);
-      setReplySessionId(null);
       deactivateRenderer();
     };
 
@@ -1102,17 +1021,10 @@ export const init = (rawOptions?: Options): ReactGrabAPI => {
       setIsPendingDismiss(false);
     };
 
-    const handleConfirmAgentAbort = () => {
-      setIsPendingAgentAbort(false);
-      agentManager.abortAllSessions();
-    };
 
-    const handleCancelAgentAbort = () => {
-      setIsPendingAgentAbort(false);
-    };
 
     const handleToggleExpand = () => {
-      if (!hasAgentProvider()) return;
+      // if (!hasAgentProvider()) return;
       const element = frozenElement() || targetElement();
       if (element) {
         const bounds = createElementBounds(element);
@@ -1169,7 +1081,7 @@ export const init = (rawOptions?: Options): ReactGrabAPI => {
     };
 
     const handleNativeSelectionEnter = () => {
-      if (!hasAgentProvider()) return;
+      // if (!hasAgentProvider()) return;
       const elements = nativeSelectionElements();
       if (elements.length === 0) return;
 
@@ -1281,38 +1193,24 @@ export const init = (rawOptions?: Options): ReactGrabAPI => {
           const centerX = bounds.x + bounds.width / 2;
           const centerY = bounds.y + bounds.height / 2;
 
-          if (hasAgentProvider()) {
-            setMouseX(centerX);
-            setMouseY(centerY);
-            setFrozenElement(firstElement);
-            setIsToggleMode(true);
-            setIsToggleFrozen(true);
-            setIsInputExpanded(true);
-            if (!isActivated()) {
-              activateRenderer();
-            }
-            setIsInputMode(true);
-          } else {
-            void getNearestComponentName(firstElement).then((componentName) => {
-              void executeCopyOperation(
-                centerX,
-                centerY,
-                () => copyMultipleElementsToClipboard(selectedElements),
-                bounds,
-                tagName,
-                componentName ?? undefined,
-                firstElement,
-                true,
-              );
-            });
-          }
+          void getNearestComponentName(firstElement).then((componentName) => {
+            void executeCopyOperation(
+              centerX,
+              centerY,
+              () => copyMultipleElementsToClipboard(selectedElements),
+              bounds,
+              tagName,
+              componentName ?? undefined,
+              firstElement,
+              true,
+            );
+          });
         }
       } else {
         const element = getElementAtPosition(clientX, clientY);
         if (!element) return;
 
-        if (hasAgentProvider()) {
-          if (pendingClickTimeoutId !== null) {
+        if (pendingClickTimeoutId !== null) {
             window.clearTimeout(pendingClickTimeoutId);
             pendingClickTimeoutId = null;
 
@@ -1365,22 +1263,6 @@ export const init = (rawOptions?: Options): ReactGrabAPI => {
               },
             );
           }, DOUBLE_CLICK_THRESHOLD_MS);
-        } else {
-          setLastGrabbedElement(element);
-          const bounds = createElementBounds(element);
-          const tagName = extractElementTagName(element);
-          void getNearestComponentName(element).then((componentName) => {
-            void executeCopyOperation(
-              clientX,
-              clientY,
-              () => copySingleElementToClipboard(element),
-              bounds,
-              tagName,
-              componentName ?? undefined,
-              element,
-            );
-          });
-        }
       }
     };
 
@@ -1479,28 +1361,17 @@ export const init = (rawOptions?: Options): ReactGrabAPI => {
           (isEventFromOverlay(event, "data-react-grab-ignore-events") &&
             !isEnterToActivateInput)
         ) {
-          if (event.key === "Escape") {
-            if (agentManager.isProcessing() && !isPendingAgentAbort()) {
-              event.preventDefault();
-              event.stopPropagation();
-              setIsPendingAgentAbort(true);
-            } else if (isToggleMode() && !isInputMode()) {
-              deactivateRenderer();
-            }
+          if (
+            event.key === "Escape" &&
+            !MODIFIER_KEYS.includes(event.key) &&
+            !isEnterCode(event.code)
+          ) {
+            deactivateRenderer();
           }
           return;
         }
 
         if (event.key === "Escape") {
-          if (agentManager.isProcessing()) {
-            if (!isPendingAgentAbort()) {
-              event.preventDefault();
-              event.stopPropagation();
-              setIsPendingAgentAbort(true);
-            }
-            return;
-          }
-
           if (isHoldingKeys() || isToggleMode()) {
             deactivateRenderer();
             return;
@@ -1604,92 +1475,6 @@ export const init = (rawOptions?: Options): ReactGrabAPI => {
             setMouseY(bounds.y + bounds.height / 2);
             return;
           }
-        }
-
-        const copiedElement = lastCopiedElement();
-        if (
-          isEnterCode(event.code) &&
-          !isHoldingKeys() &&
-          !isInputMode() &&
-          !isActivated() &&
-          copiedElement &&
-          document.contains(copiedElement) &&
-          hasAgentProvider() &&
-          !labelInstances().some(
-            (instance) =>
-              instance.status === "copied" || instance.status === "fading",
-          )
-        ) {
-          event.preventDefault();
-          event.stopPropagation();
-          event.stopImmediatePropagation();
-
-          const bounds = createElementBounds(copiedElement);
-          const selectionCenterX = bounds.x + bounds.width / 2;
-          const centerY = bounds.y + bounds.height / 2;
-
-          setMouseX(selectionCenterX);
-          setMouseY(centerY);
-          setCopyStartX(selectionCenterX);
-          setCopyStartY(centerY);
-          setCopyOffsetFromCenterX(0);
-          setFrozenElement(copiedElement);
-          setLastCopiedElement(null);
-          setLabelInstances([]);
-
-          const cachedInput = elementInputCache.get(copiedElement);
-          if (cachedInput) {
-            setInputText(cachedInput);
-          }
-
-          setIsToggleMode(true);
-          setIsToggleFrozen(true);
-          setIsInputExpanded(true);
-          activateRenderer();
-          setIsInputMode(true);
-          return;
-        }
-
-        if (
-          isEnterCode(event.code) &&
-          isHoldingKeys() &&
-          !isInputMode() &&
-          hasAgentProvider()
-        ) {
-          event.preventDefault();
-          event.stopPropagation();
-          event.stopImmediatePropagation();
-
-          const element = frozenElement() || targetElement();
-          if (element) {
-            const bounds = createElementBounds(element);
-            const selectionCenterX = bounds.x + bounds.width / 2;
-            setCopyStartX(mouseX());
-            setCopyStartY(mouseY());
-            setCopyOffsetFromCenterX(mouseX() - selectionCenterX);
-
-            const cachedInput = elementInputCache.get(element);
-            if (cachedInput) {
-              setInputText(cachedInput);
-            }
-          }
-
-          setIsToggleMode(true);
-          setIsToggleFrozen(true);
-          setIsInputExpanded(true);
-
-          if (keydownSpamTimerId !== null) {
-            window.clearTimeout(keydownSpamTimerId);
-            keydownSpamTimerId = null;
-          }
-
-          if (!isActivated()) {
-            if (holdTimerId) window.clearTimeout(holdTimerId);
-            activateRenderer();
-          }
-
-          setIsInputMode(true);
-          return;
         }
 
         if (event.key?.toLowerCase() === "o" && !isInputMode()) {
@@ -1903,46 +1688,7 @@ export const init = (rawOptions?: Options): ReactGrabAPI => {
       handlePointerUp(event.clientX, event.clientY);
     });
 
-    eventListenerManager.addWindowListener(
-      "contextmenu",
-      (event: MouseEvent) => {
-        if (!isRendererActive() || isCopying() || isInputMode()) return;
-        if (isEventFromOverlay(event, "data-react-grab-ignore-events")) return;
-        if (!hasAgentProvider()) return;
 
-        const element = getElementAtPosition(event.clientX, event.clientY);
-        if (!element) return;
-
-        event.preventDefault();
-        event.stopPropagation();
-
-        if (pendingClickTimeoutId !== null) {
-          window.clearTimeout(pendingClickTimeoutId);
-          pendingClickTimeoutId = null;
-          pendingClickData = null;
-        }
-
-        const bounds = createElementBounds(element);
-        const selectionCenterX = bounds.x + bounds.width / 2;
-        setCopyStartX(event.clientX);
-        setCopyStartY(event.clientY);
-        setCopyOffsetFromCenterX(event.clientX - selectionCenterX);
-
-        const cachedInput = elementInputCache.get(element);
-        if (cachedInput) {
-          setInputText(cachedInput);
-        }
-
-        setMouseX(event.clientX);
-        setMouseY(event.clientY);
-        setFrozenElement(element);
-        setIsToggleMode(true);
-        setIsToggleFrozen(true);
-        setIsInputExpanded(true);
-        setIsInputMode(true);
-      },
-      { capture: true },
-    );
 
     eventListenerManager.addWindowListener(
       "touchmove",
@@ -2055,8 +1801,7 @@ export const init = (rawOptions?: Options): ReactGrabAPI => {
           isActivated() ||
           isCopying() ||
           labelInstances().length > 0 ||
-          grabbedBoxes().length > 0 ||
-          agentManager.sessions().size > 0);
+          grabbedBoxes().length > 0);
 
       if (shouldRunInterval && boundsRecalcIntervalId === null) {
         boundsRecalcIntervalId = window.setInterval(() => {
@@ -2086,7 +1831,6 @@ export const init = (rawOptions?: Options): ReactGrabAPI => {
       void isCopying();
       void labelInstances().length;
       void grabbedBoxes().length;
-      void agentManager.sessions().size;
       startBoundsRecalcIntervalIfNeeded();
     });
 
@@ -2338,60 +2082,11 @@ export const init = (rawOptions?: Options): ReactGrabAPI => {
             crosshairVisible={crosshairVisible()}
             inputValue={inputText()}
             isInputExpanded={isInputExpanded()}
-            replyToPrompt={replyToPrompt() ?? undefined}
-            hasAgent={hasAgentProvider()}
-            isAgentConnected={isAgentConnected()}
-            agentSessions={agentManager.sessions()}
-            supportsUndo={supportsUndo()}
-            supportsFollowUp={supportsFollowUp()}
-            dismissButtonText={dismissButtonText()}
-            onAbortSession={(sessionId) => agentManager.abortSession(sessionId)}
-            onDismissSession={(sessionId) =>
-              agentManager.dismissSession(sessionId)
-            }
-            onUndoSession={(sessionId) => agentManager.undoSession(sessionId)}
-            onFollowUpSubmitSession={(sessionId, prompt) => {
-              const session = agentManager.sessions().get(sessionId);
-              const element = agentManager.getSessionElement(sessionId);
-              const selectionBounds = session?.selectionBounds;
-              if (session && element && selectionBounds) {
-                const positionX = session.position.x;
-                const followUpSessionId =
-                  session.context.sessionId ?? sessionId;
 
-                agentManager.dismissSession(sessionId);
-
-                void agentManager.startSession({
-                  element,
-                  prompt,
-                  position: {
-                    x: positionX,
-                    y: selectionBounds.y + selectionBounds.height / 2,
-                  },
-                  selectionBounds,
-                  sessionId: followUpSessionId,
-                });
-              }
-            }}
-            onAcknowledgeSessionError={(sessionId: string) => {
-              const prompt = agentManager.acknowledgeSessionError(sessionId);
-              if (prompt) {
-                setInputText(prompt);
-              }
-            }}
-            onRetrySession={(sessionId: string) => {
-              agentManager.retrySession(sessionId);
-            }}
-            onInputChange={handleInputChange}
-            onInputSubmit={() => void handleInputSubmit()}
-            onInputCancel={handleInputCancel}
             onToggleExpand={handleToggleExpand}
             isPendingDismiss={isPendingDismiss()}
             onConfirmDismiss={handleConfirmDismiss}
             onCancelDismiss={handleCancelDismiss}
-            isPendingAgentAbort={isPendingAgentAbort()}
-            onConfirmAgentAbort={handleConfirmAgentAbort}
-            onCancelAgentAbort={handleCancelAgentAbort}
             nativeSelectionCursorVisible={hasNativeSelection()}
             nativeSelectionCursorX={nativeSelectionCursorX()}
             nativeSelectionCursorY={nativeSelectionCursorY()}
@@ -2417,9 +2112,7 @@ export const init = (rawOptions?: Options): ReactGrabAPI => {
       );
     }
 
-    if (hasAgentProvider()) {
-      agentManager.tryResumeSessions();
-    }
+
 
     const copyElementAPI = async (
       elements: Element | Element[],
@@ -2478,36 +2171,7 @@ export const init = (rawOptions?: Options): ReactGrabAPI => {
         setTheme(mergedTheme);
       },
       getTheme: () => theme(),
-      setAgent: (newAgentOptions: AgentOptions) => {
-        const existingOptions = agentManager.getOptions();
-        const mergedOptions: AgentOptions = {
-          ...existingOptions,
-          ...newAgentOptions,
-          provider: newAgentOptions.provider ?? existingOptions?.provider,
-          onAbort: (session: AgentSession, element: Element | undefined) => {
-            newAgentOptions?.onAbort?.(session, element);
-            restoreInputFromSession(session, element);
-          },
-          onUndo: (session: AgentSession, element: Element | undefined) => {
-            newAgentOptions?.onUndo?.(session, element);
-            restoreInputFromSession(session, element);
-          },
-          onDismiss: newAgentOptions?.onDismiss,
-        };
-        agentManager.setOptions(mergedOptions);
-        setHasAgentProvider(Boolean(mergedOptions.provider));
-        setSupportsUndo(Boolean(mergedOptions.provider?.undo));
-        setSupportsFollowUp(Boolean(mergedOptions.provider?.supportsFollowUp));
-        setDismissButtonText(mergedOptions.provider?.dismissButtonText);
 
-        if (mergedOptions.provider?.checkConnection) {
-          void mergedOptions.provider.checkConnection().then((connected) => {
-            setIsAgentConnected(connected);
-          });
-        }
-
-        agentManager.tryResumeSessions();
-      },
       updateOptions: (newOptions: UpdatableOptions) => {
         options = { ...options, ...newOptions };
       },
@@ -2524,12 +2188,7 @@ export type {
   OverlayBounds,
   ReactGrabRendererProps,
   ReactGrabAPI,
-  AgentContext,
-  AgentSession,
-  AgentSessionStorage,
-  AgentProvider,
-  AgentCompleteResult,
-  AgentOptions,
+
   UpdatableOptions,
 } from "./types.js";
 

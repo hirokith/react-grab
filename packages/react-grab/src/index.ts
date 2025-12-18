@@ -20,12 +20,6 @@ export type {
   InputModeContext,
   CrosshairContext,
   ElementLabelContext,
-  AgentContext,
-  AgentSession,
-  AgentProvider,
-  AgentSessionStorage,
-  AgentOptions,
-  AgentCompleteResult,
   UpdatableOptions,
   ActivationMode,
 } from "./types.js";

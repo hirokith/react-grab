@@ -111,75 +111,6 @@ export interface ActivationKey {
   altKey?: boolean;
 }
 
-export interface AgentContext<T = unknown> {
-  content: string;
-  prompt: string;
-  options?: T;
-  sessionId?: string;
-}
-
-export interface AgentSession {
-  id: string;
-  context: AgentContext;
-  lastStatus: string;
-  isStreaming: boolean;
-  createdAt: number;
-  lastUpdatedAt: number;
-  position: { x: number; y: number };
-  selectionBounds?: OverlayBounds;
-  tagName?: string;
-  componentName?: string;
-  error?: string;
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export interface AgentProvider<T = any> {
-  send: (
-    context: AgentContext<T>,
-    signal: AbortSignal,
-  ) => AsyncIterable<string>;
-  resume?: (
-    sessionId: string,
-    signal: AbortSignal,
-    storage: AgentSessionStorage,
-  ) => AsyncIterable<string>;
-  abort?: (sessionId: string) => Promise<void>;
-  supportsResume?: boolean;
-  supportsFollowUp?: boolean;
-  dismissButtonText?: string;
-  checkConnection?: () => Promise<boolean>;
-  getCompletionMessage?: () => string | undefined;
-  undo?: () => Promise<void>;
-}
-
-export interface AgentSessionStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-  removeItem(key: string): void;
-}
-
-export interface AgentCompleteResult {
-  error?: string;
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export interface AgentOptions<T = any> {
-  provider?: AgentProvider<T>;
-  storage?: AgentSessionStorage | null;
-  getOptions?: () => T;
-  onStart?: (session: AgentSession, element: Element | undefined) => void;
-  onStatus?: (status: string, session: AgentSession) => void;
-  onComplete?: (
-    session: AgentSession,
-    element: Element | undefined,
-  ) => AgentCompleteResult | void | Promise<AgentCompleteResult | void>;
-  onError?: (error: Error, session: AgentSession) => void;
-  onResume?: (session: AgentSession) => void;
-  onAbort?: (session: AgentSession, element: Element | undefined) => void;
-  onUndo?: (session: AgentSession, element: Element | undefined) => void;
-  onDismiss?: (session: AgentSession, element: Element | undefined) => void;
-}
-
 export type ActivationMode = "toggle" | "hold";
 
 export interface Options {
@@ -218,7 +149,6 @@ export interface Options {
   ) => void;
   onCrosshair?: (visible: boolean, context: CrosshairContext) => void;
   onOpenFile?: (filePath: string, lineNumber?: number) => void;
-  agent?: AgentOptions;
 }
 
 export interface UpdatableOptions {
@@ -260,7 +190,7 @@ export interface ReactGrabAPI {
   getState: () => ReactGrabState;
   updateTheme: (theme: DeepPartial<Theme>) => void;
   getTheme: () => Required<Theme>;
-  setAgent: (options: AgentOptions) => void;
+
   updateOptions: (options: UpdatableOptions) => void;
 }
 
@@ -309,19 +239,7 @@ export interface ReactGrabRendererProps {
   crosshairVisible?: boolean;
   inputValue?: string;
   isInputExpanded?: boolean;
-  replyToPrompt?: string;
-  hasAgent?: boolean;
-  isAgentConnected?: boolean;
-  agentSessions?: Map<string, AgentSession>;
-  supportsUndo?: boolean;
-  supportsFollowUp?: boolean;
-  dismissButtonText?: string;
-  onAbortSession?: (sessionId: string) => void;
-  onDismissSession?: (sessionId: string) => void;
-  onUndoSession?: (sessionId: string) => void;
-  onFollowUpSubmitSession?: (sessionId: string, prompt: string) => void;
-  onAcknowledgeSessionError?: (sessionId: string) => void;
-  onRetrySession?: (sessionId: string) => void;
+
   onInputChange?: (value: string) => void;
   onInputSubmit?: () => void;
   onInputCancel?: () => void;
@@ -329,9 +247,7 @@ export interface ReactGrabRendererProps {
   isPendingDismiss?: boolean;
   onConfirmDismiss?: () => void;
   onCancelDismiss?: () => void;
-  isPendingAgentAbort?: boolean;
-  onConfirmAgentAbort?: () => void;
-  onCancelAgentAbort?: () => void;
+
   nativeSelectionCursorVisible?: boolean;
   nativeSelectionCursorX?: number;
   nativeSelectionCursorY?: number;

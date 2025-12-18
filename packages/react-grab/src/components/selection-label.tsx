@@ -12,7 +12,6 @@ import { VIEWPORT_MARGIN_PX, COPIED_LABEL_DURATION_MS } from "../constants.js";
 import { cn } from "../utils/cn.js";
 import { IconOpen } from "./icon-open.js";
 import { IconReturn } from "./icon-return.js";
-import { IconRetry } from "./icon-retry.js";
 import { isKeyboardEventTriggeredByInput } from "../utils/is-keyboard-event-triggered-by-input.js";
 
 interface SelectionLabelProps {
@@ -23,35 +22,21 @@ interface SelectionLabelProps {
   visible?: boolean;
   isInputExpanded?: boolean;
   inputValue?: string;
-  replyToPrompt?: string;
-  previousPrompt?: string;
-  hasAgent?: boolean;
-  isAgentConnected?: boolean;
+
   status?: SelectionLabelStatus;
   statusText?: string;
   filePath?: string;
   lineNumber?: number;
-  supportsUndo?: boolean;
-  supportsFollowUp?: boolean;
-  dismissButtonText?: string;
   onInputChange?: (value: string) => void;
   onSubmit?: () => void;
   onCancel?: () => void;
   onToggleExpand?: () => void;
-  onAbort?: () => void;
   onOpen?: () => void;
   onDismiss?: () => void;
-  onUndo?: () => void;
-  onFollowUpSubmit?: (prompt: string) => void;
+
   isPendingDismiss?: boolean;
   onConfirmDismiss?: () => void;
   onCancelDismiss?: () => void;
-  isPendingAbort?: boolean;
-  onConfirmAbort?: () => void;
-  onCancelAbort?: () => void;
-  error?: string;
-  onAcknowledgeError?: () => void;
-  onRetry?: () => void;
 }
 
 interface TagBadgeProps {
@@ -68,8 +53,7 @@ interface ClickToCopyPillProps {
   asButton?: boolean;
   dimmed?: boolean;
   shrink?: boolean;
-  hasAgent?: boolean;
-  isEditing?: boolean;
+  hasParent?: boolean;
 }
 
 interface BottomSectionProps {
@@ -156,20 +140,9 @@ const Arrow: Component<ArrowProps> = (props) => {
 };
 
 const ClickToCopyPill: Component<ClickToCopyPillProps> = (props) => {
-  const labelPrefix = () => {
-    if (props.hasAgent) {
-      if (props.isEditing) return null;
-      return "Right click to ";
-    }
-    return "Click to ";
-  };
-
-  const labelAction = () => {
-    if (props.hasAgent) {
-      if (props.isEditing) return "Editing";
-      return "Edit";
-    }
-    return "Copy";
+  const labelText = () => {
+    if (props.hasParent) return "Copy";
+    return "Click to copy";
   };
 
   return (
@@ -183,10 +156,7 @@ const ClickToCopyPill: Component<ClickToCopyPillProps> = (props) => {
       onClick={props.onClick}
     >
       <div class="text-[13px] leading-4 shrink-0 font-sans font-medium w-fit h-fit">
-        <Show when={labelPrefix()}>
-          <span class="text-black/50">{labelPrefix()}</span>
-        </Show>
-        <span class="text-black">{labelAction()}</span>
+        <span class="text-black">{labelText()}</span>
       </div>
     </div>
   );
@@ -276,142 +246,26 @@ const DismissConfirmation: Component<DismissConfirmationProps> = (props) => {
   );
 };
 
-interface ErrorConfirmationProps {
-  error: string;
-  onAcknowledge?: () => void;
-  onRetry?: () => void;
-}
-
-const MAX_ERROR_LENGTH = 50;
-
-const ErrorConfirmation: Component<ErrorConfirmationProps> = (props) => {
-  const instanceId = Symbol();
-
-  const handleKeyDown = (event: KeyboardEvent) => {
-    if (activeConfirmationId !== instanceId) return;
-    if (isKeyboardEventTriggeredByInput(event)) return;
-    if (event.code === "Enter") {
-      event.preventDefault();
-      event.stopPropagation();
-      props.onRetry?.();
-    } else if (event.code === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      props.onAcknowledge?.();
-    }
-  };
-
-  const handleFocus = () => {
-    activeConfirmationId = instanceId;
-  };
-
-  const truncatedError = () => {
-    const error = props.error;
-    if (error.length <= MAX_ERROR_LENGTH) return error;
-    return `${error.slice(0, MAX_ERROR_LENGTH)}…`;
-  };
-
-  onMount(() => {
-    activeConfirmationId = instanceId;
-    window.addEventListener("keydown", handleKeyDown, { capture: true });
-  });
-
-  onCleanup(() => {
-    if (activeConfirmationId === instanceId) {
-      activeConfirmationId = null;
-    }
-    window.removeEventListener("keydown", handleKeyDown, { capture: true });
-  });
-
-  return (
-    <div
-      class="contain-layout shrink-0 flex flex-col justify-center items-end gap-1 w-fit h-fit max-w-[280px]"
-      onPointerDown={handleFocus}
-      onClick={handleFocus}
-    >
-      <div class="contain-layout shrink-0 flex items-center gap-1 pt-1 px-1.5 w-full h-fit">
-        <span
-          class="text-[#B91C1C] text-[13px] leading-4 font-sans font-medium"
-          title={props.error}
-        >
-          {truncatedError()}
-        </span>
-      </div>
-      <BottomSection>
-        <div class="contain-layout shrink-0 flex items-center justify-end gap-[5px] w-full h-fit">
-          <button
-            class="contain-layout shrink-0 flex items-center justify-center gap-1 px-[3px] py-px rounded-sm bg-white [border-width:0.5px] border-solid border-[#B3B3B3] cursor-pointer transition-all hover:bg-[#F5F5F5] h-[17px]"
-            onClick={props.onRetry}
-          >
-            <span class="text-black text-[13px] leading-3.5 font-sans font-medium">
-              Retry
-            </span>
-            <IconRetry size={10} class="text-black/50" />
-          </button>
-          <button
-            class="contain-layout shrink-0 flex items-center justify-center gap-1 px-[3px] py-px rounded-sm bg-white [border-width:0.5px] border-solid border-[#B3B3B3] cursor-pointer transition-all hover:bg-[#F5F5F5] h-[17px]"
-            onClick={props.onAcknowledge}
-          >
-            <span class="text-black text-[13px] leading-3.5 font-sans font-medium">
-              Ok
-            </span>
-          </button>
-        </div>
-      </BottomSection>
-    </div>
-  );
-};
-
 interface CompletedConfirmationProps {
   statusText: string;
-  supportsUndo?: boolean;
-  supportsFollowUp?: boolean;
-  dismissButtonText?: string;
-  previousPrompt?: string;
   onDismiss?: () => void;
-  onUndo?: () => void;
-  onFollowUpSubmit?: (prompt: string) => void;
-  onCopyStateChange?: () => void;
 }
 
 const CompletedConfirmation: Component<CompletedConfirmationProps> = (
   props,
 ) => {
   const instanceId = Symbol();
-  let inputRef: HTMLTextAreaElement | undefined;
   const [didCopy, setDidCopy] = createSignal(false);
   const [displayStatusText, setDisplayStatusText] = createSignal(
     props.statusText,
   );
-  const [followUpInput, setFollowUpInput] = createSignal("");
 
   const handleDismiss = () => {
     setDidCopy(true);
     setDisplayStatusText("Copied");
-    props.onCopyStateChange?.();
     setTimeout(() => {
       props.onDismiss?.();
     }, COPIED_LABEL_DURATION_MS);
-  };
-
-  const handleFollowUpSubmit = () => {
-    const prompt = followUpInput().trim();
-    if (prompt && props.onFollowUpSubmit) {
-      props.onFollowUpSubmit(prompt);
-    }
-  };
-
-  const handleInputKeyDown = (event: KeyboardEvent) => {
-    event.stopPropagation();
-    event.stopImmediatePropagation();
-
-    if (event.code === "Enter" && !event.shiftKey) {
-      event.preventDefault();
-      handleFollowUpSubmit();
-    } else if (event.code === "Escape") {
-      event.preventDefault();
-      handleDismiss();
-    }
   };
 
   const handleKeyDown = (event: KeyboardEvent) => {
@@ -421,15 +275,6 @@ const CompletedConfirmation: Component<CompletedConfirmationProps> = (
       event.preventDefault();
       event.stopPropagation();
       handleDismiss();
-    } else if (
-      event.code === "KeyZ" &&
-      (event.metaKey || event.ctrlKey) &&
-      props.supportsUndo &&
-      props.onUndo
-    ) {
-      event.preventDefault();
-      event.stopPropagation();
-      props.onUndo();
     }
   };
 
@@ -461,38 +306,28 @@ const CompletedConfirmation: Component<CompletedConfirmationProps> = (
       onPointerDown={handleFocus}
       onClick={handleFocus}
     >
-      <Show when={!didCopy() && (props.onDismiss || props.onUndo)}>
-        <div class="contain-layout shrink-0 flex items-center justify-between gap-2 pt-1.5 pb-1 px-1.5 w-full h-fit">
-          <span class="text-black text-[13px] leading-4 shrink-0 font-sans font-medium w-fit h-fit tabular-nums">
-            {displayStatusText()}
-          </span>
-          <div class="contain-layout shrink-0 flex items-center gap-[5px] h-fit">
-            <Show when={props.supportsUndo && props.onUndo}>
-              <button
-                class="contain-layout shrink-0 flex items-center justify-center px-[3px] py-px rounded-sm bg-white [border-width:0.5px] border-solid border-[#7e0002] cursor-pointer transition-all hover:bg-[#FEF2F2] h-[17px]"
-                onClick={() => props.onUndo?.()}
-              >
-                <span class="text-[#B91C1C] text-[13px] leading-3.5 font-sans font-medium">
-                  Reject
-                </span>
-              </button>
-            </Show>
-            <Show when={props.onDismiss}>
-              <button
-                class="contain-layout shrink-0 flex items-center justify-center gap-1 px-[3px] py-px rounded-sm bg-white [border-width:0.5px] border-solid border-[#B3B3B3] cursor-pointer transition-all hover:bg-[#F5F5F5] h-[17px]"
-                onClick={handleDismiss}
-                disabled={didCopy()}
-              >
-                <span class="text-black text-[13px] leading-3.5 font-sans font-medium">
-                  {props.dismissButtonText ?? "Ok"}
-                </span>
-                <Show when={!didCopy()}>
-                  <IconReturn size={10} class="text-black/50" />
-                </Show>
-              </button>
-            </Show>
+      <div class="contain-layout shrink-0 flex items-center gap-1 pt-1.5 pb-1 px-1.5 w-full h-fit">
+        <span class="text-black text-[12px] leading-4 shrink-0 font-sans font-medium w-fit h-fit tabular-nums">
+          {props.statusText}
+        </span>
+      </div>
+      <Show when={props.onDismiss}>
+        <BottomSection>
+          <div class="contain-layout shrink-0 flex items-center justify-end gap-[5px] w-full h-fit">
+            <button
+              class="contain-layout shrink-0 flex items-center justify-center gap-1 px-[3px] py-px rounded-sm bg-white [border-width:0.5px] border-solid border-[#B3B3B3] cursor-pointer transition-all hover:bg-[#F5F5F5] h-[17px]"
+              onClick={handleDismiss}
+              disabled={didCopy()}
+            >
+              <span class="text-black text-[11px] leading-3.5 font-sans font-medium">
+                Ok
+              </span>
+              <Show when={!didCopy()}>
+                <IconReturn size={10} class="text-black/50" />
+              </Show>
+            </button>
           </div>
-        </div>
+        </BottomSection>
       </Show>
       <Show when={didCopy()}>
         <div class="contain-layout shrink-0 flex items-center gap-1 pt-1.5 pb-1 px-1.5 w-full h-fit">
@@ -500,36 +335,6 @@ const CompletedConfirmation: Component<CompletedConfirmationProps> = (
             {displayStatusText()}
           </span>
         </div>
-      </Show>
-      <Show
-        when={!didCopy() && props.supportsFollowUp && props.onFollowUpSubmit}
-      >
-        <BottomSection>
-          <div class="shrink-0 flex justify-between items-end w-full min-h-4">
-            <textarea
-              ref={inputRef}
-              data-react-grab-ignore-events
-              class="text-black text-[13px] leading-4 font-medium bg-transparent border-none outline-none resize-none flex-1 p-0 m-0 wrap-break-word overflow-y-auto"
-              style={{
-                "field-sizing": "content",
-                "min-height": "16px",
-                "max-height": "95px",
-                "scrollbar-width": "none",
-              }}
-              value={followUpInput()}
-              onInput={(event) => setFollowUpInput(event.target.value)}
-              onKeyDown={handleInputKeyDown}
-              placeholder={props.previousPrompt ?? "type follow-up"}
-              rows={1}
-            />
-            <button
-              class="contain-layout shrink-0 flex flex-col items-start px-[3px] py-[3px] rounded-sm bg-white [border-width:0.5px] border-solid border-[#B3B3B3] size-fit cursor-pointer transition-all hover:scale-105 ml-1"
-              onClick={handleFollowUpSubmit}
-            >
-              <IconReturn size={10} class="opacity-[0.99] text-black" />
-            </button>
-          </div>
-        </BottomSection>
       </Show>
     </div>
   );
@@ -599,16 +404,6 @@ export const SelectionLabel: Component<SelectionLabelProps> = (props) => {
       event.stopPropagation();
       event.stopImmediatePropagation();
       props.onToggleExpand?.();
-    } else if (
-      event.code === "KeyC" &&
-      event.ctrlKey &&
-      props.status === "copying" &&
-      props.onAbort
-    ) {
-      event.preventDefault();
-      event.stopPropagation();
-      event.stopImmediatePropagation();
-      props.onAbort();
     }
   };
 
@@ -640,22 +435,12 @@ export const SelectionLabel: Component<SelectionLabelProps> = (props) => {
   });
 
   createEffect(() => {
-    // HACK: trigger measurement when content that affects size changes
-    // this is necessary because Solid's fine-grained reactivity means we don't re-render
-    // the entire component when props change. Since the label position depends on its
-    // width/height (to center it), and width/height depends on content, we must force
-    // a re-measure whenever ANY prop that could change the rendered size updates.
-    // Without this, switching from a short tag to a long component name would use the
-    // old cached width, causing the label to be offset incorrectly.
     void props.tagName;
     void props.componentName;
     void props.statusText;
     void props.inputValue;
-    void props.hasAgent;
     void props.isInputExpanded;
     void props.isPendingDismiss;
-    void props.error;
-    void props.isPendingAbort;
     requestAnimationFrame(measureContainer);
   });
 
@@ -741,6 +526,7 @@ export const SelectionLabel: Component<SelectionLabelProps> = (props) => {
 
     if (event.code === "Enter" && !event.shiftKey) {
       event.preventDefault();
+      if (!props.inputValue?.trim()) return;
       props.onSubmit?.();
     } else if (event.code === "Escape") {
       event.preventDefault();
@@ -785,6 +571,7 @@ export const SelectionLabel: Component<SelectionLabelProps> = (props) => {
   };
 
   const handleSubmit = () => {
+    if (props.isInputExpanded && !props.inputValue?.trim()) return;
     props.onSubmit?.();
   };
 
@@ -809,8 +596,7 @@ export const SelectionLabel: Component<SelectionLabelProps> = (props) => {
           "z-index": "2147483647",
           "pointer-events":
             props.isInputExpanded ||
-            (props.status === "copied" && props.onDismiss) ||
-            (props.status === "copying" && props.onAbort)
+            (props.status === "copied" && props.onDismiss)
               ? "auto"
               : "none",
           opacity: props.status === "fading" ? 0 : 1,
@@ -826,22 +612,14 @@ export const SelectionLabel: Component<SelectionLabelProps> = (props) => {
 
         <Show
           when={
-            (props.status === "copied" || props.status === "fading") &&
-            !props.error
+            (props.status === "copied" || props.status === "fading")
           }
         >
           <CompletedConfirmation
             statusText={
-              props.hasAgent ? (props.statusText ?? "Completed") : "Copied"
+               props.statusText ?? "Copied"
             }
-            supportsUndo={props.supportsUndo}
-            supportsFollowUp={props.supportsFollowUp}
-            dismissButtonText={props.dismissButtonText}
-            previousPrompt={props.previousPrompt}
             onDismiss={props.onDismiss}
-            onUndo={props.onUndo}
-            onFollowUpSubmit={props.onFollowUpSubmit}
-            onCopyStateChange={() => requestAnimationFrame(measureContainer)}
           />
         </Show>
 
@@ -849,13 +627,12 @@ export const SelectionLabel: Component<SelectionLabelProps> = (props) => {
           class="[font-synthesis:none] contain-layout flex items-center gap-[5px] rounded-sm bg-white antialiased w-fit h-fit p-0"
           style={{
             display:
-              (props.status === "copied" || props.status === "fading") &&
-              !props.error
+              props.status === "copied" || props.status === "fading"
                 ? "none"
                 : undefined,
           }}
         >
-          <Show when={props.status === "copying" && !props.isPendingAbort}>
+          <Show when={props.status === "copying"}>
             <div class="contain-layout shrink-0 flex flex-col justify-center items-start gap-1 w-fit h-fit max-w-[280px]">
               <div class="contain-layout shrink-0 flex items-center gap-1 pt-1 px-1.5 w-auto h-fit">
                 <div class="contain-layout flex items-center px-0 py-px w-auto h-fit rounded-sm gap-[3px]">
@@ -869,7 +646,7 @@ export const SelectionLabel: Component<SelectionLabelProps> = (props) => {
                   <textarea
                     ref={inputRef}
                     data-react-grab-ignore-events
-                    class="text-black text-[13px] leading-4 font-medium bg-transparent border-none outline-none resize-none flex-1 p-0 m-0 opacity-50 wrap-break-word overflow-y-auto"
+                    class="text-black text-[13px] leading-4 font-medium bg-transparent border-none outline-none resize-none flex-1 p-0 m-0 wrap-break-word overflow-y-auto"
                     style={{
                       "field-sizing": "content",
                       "min-height": "16px",
@@ -877,41 +654,27 @@ export const SelectionLabel: Component<SelectionLabelProps> = (props) => {
                       "scrollbar-width": "none",
                     }}
                     value={props.inputValue ?? ""}
-                    placeholder="type to edit"
+                    onInput={handleInput}
+                    onKeyDown={handleKeyDown}
+                    placeholder="type prompt"
                     rows={1}
-                    disabled
                   />
-                  <Show when={props.onAbort}>
-                    <button
-                      data-react-grab-ignore-events
-                      class="contain-layout shrink-0 flex flex-col items-start rounded-sm bg-white [border-width:0.5px] border-solid border-[#B3B3B3] p-1 size-fit cursor-pointer ml-1 transition-none hover:scale-105"
-                      onPointerDown={(event) => event.stopPropagation()}
-                      onMouseDown={(event) => event.stopPropagation()}
-                      onPointerUp={(event) => {
-                        event.stopPropagation();
-                        props.onAbort?.();
-                      }}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        props.onAbort?.();
-                      }}
-                    >
-                      <div
-                        data-react-grab-ignore-events
-                        class="shrink-0 w-[7px] h-[7px] rounded-[1px] bg-black pointer-events-none"
-                      />
-                    </button>
-                  </Show>
+                  <div class="flex items-center gap-0.5 ml-1 w-[17px] h-[17px] justify-end">
+                    <Show when={props.inputValue}>
+                      <button
+                        class="contain-layout shrink-0 flex flex-col items-start px-[3px] py-[3px] rounded-xs bg-white [border-width:0.5px] border-solid border-[#B3B3B3] size-fit cursor-pointer transition-all hover:scale-105"
+                        onClick={handleSubmit}
+                      >
+                        <IconReturn
+                          size={10}
+                          class="opacity-[0.99] text-black"
+                        />
+                      </button>
+                    </Show>
+                  </div>
                 </div>
               </BottomSection>
             </div>
-          </Show>
-
-          <Show when={props.status === "copying" && props.isPendingAbort}>
-            <DismissConfirmation
-              onConfirm={props.onConfirmAbort}
-              onCancel={props.onCancelAbort}
-            />
           </Show>
 
           <Show when={isNotProcessing() && !props.isInputExpanded}>
@@ -920,7 +683,7 @@ export const SelectionLabel: Component<SelectionLabelProps> = (props) => {
                 <ClickToCopyPill
                   onClick={handleSubmit}
                   shrink
-                  hasAgent={props.hasAgent}
+                  hasParent={Boolean(props.componentName)}
                 />
                 <TagBadge
                   tagName={tagDisplay()}
@@ -939,17 +702,17 @@ export const SelectionLabel: Component<SelectionLabelProps> = (props) => {
                 <div class={cn("overflow-hidden min-h-0", !isIdle() && "w-0")}>
                   <BottomSection>
                     <div class="contain-layout shrink-0 flex items-center gap-1 w-fit h-fit">
-                      <span class="text-label-muted text-[13px] leading-4 shrink-0 font-sans font-medium w-fit h-fit">
-                        Press
-                      </span>
-                      <div class="contain-layout shrink-0 flex items-center justify-center px-[3px] py-[2px] rounded-sm bg-white [border-width:0.5px] border-solid border-[#B3B3B3] size-fit">
-                        <span class="text-[10px] leading-none font-medium text-black">
-                          Esc
+                        <span class="text-label-muted text-[12px] leading-4 shrink-0 font-sans font-medium w-fit h-fit">
+                          Press
                         </span>
-                      </div>
-                      <span class="text-label-muted text-[13px] leading-4 shrink-0 font-sans font-medium w-fit h-fit">
-                        to dismiss
-                      </span>
+                        <div class="contain-layout shrink-0 flex items-center justify-center px-[3px] py-[2px] rounded-xs bg-white [border-width:0.5px] border-solid border-[#B3B3B3] size-fit">
+                          <span class="text-[9px] leading-none font-medium text-black">
+                            Esc
+                          </span>
+                        </div>
+                        <span class="text-label-muted text-[12px] leading-4 shrink-0 font-sans font-medium w-fit h-fit">
+                          to dismiss
+                        </span>
                     </div>
                   </BottomSection>
                 </div>
@@ -970,8 +733,7 @@ export const SelectionLabel: Component<SelectionLabelProps> = (props) => {
                   onClick={handleSubmit}
                   dimmed
                   shrink
-                  hasAgent={props.hasAgent}
-                  isEditing
+                  hasParent={Boolean(props.componentName)}
                 />
                 <TagBadge
                   tagName={tagDisplay()}
@@ -983,16 +745,6 @@ export const SelectionLabel: Component<SelectionLabelProps> = (props) => {
                 />
               </div>
               <BottomSection>
-                <Show when={props.replyToPrompt}>
-                  <div class="shrink-0 flex items-center gap-0.5 w-full mb-0.5 overflow-hidden">
-                    <span class="text-[#a1a1aa] text-[10px] leading-3 shrink-0">
-                      {">previously:"}
-                    </span>
-                    <span class="text-[#a1a1aa] text-[10px] leading-3 italic truncate whitespace-nowrap">
-                      {props.replyToPrompt}
-                    </span>
-                  </div>
-                </Show>
                 <div class="shrink-0 flex justify-between items-end w-full min-h-4">
                   <textarea
                     ref={inputRef}
@@ -1010,12 +762,19 @@ export const SelectionLabel: Component<SelectionLabelProps> = (props) => {
                     placeholder="type prompt"
                     rows={1}
                   />
-                  <button
-                    class="contain-layout shrink-0 flex flex-col items-start px-[3px] py-[3px] rounded-sm bg-white [border-width:0.5px] border-solid border-[#B3B3B3] size-fit cursor-pointer transition-all hover:scale-105 ml-1"
-                    onClick={handleSubmit}
-                  >
-                    <IconReturn size={10} class="opacity-[0.99] text-black" />
-                  </button>
+                  <div class="flex items-center gap-0.5 ml-1 w-[17px] h-[17px] justify-end">
+                    <Show when={props.inputValue}>
+                      <button
+                        class="contain-layout shrink-0 flex flex-col items-start px-[3px] py-[3px] rounded-xs bg-white [border-width:0.5px] border-solid border-[#B3B3B3] size-fit cursor-pointer transition-all hover:scale-105"
+                        onClick={handleSubmit}
+                      >
+                        <IconReturn
+                          size={10}
+                          class="opacity-[0.99] text-black"
+                        />
+                      </button>
+                    </Show>
+                  </div>
                 </div>
               </BottomSection>
             </div>
@@ -1025,14 +784,6 @@ export const SelectionLabel: Component<SelectionLabelProps> = (props) => {
             <DismissConfirmation
               onConfirm={props.onConfirmDismiss}
               onCancel={props.onCancelDismiss}
-            />
-          </Show>
-
-          <Show when={props.error}>
-            <ErrorConfirmation
-              error={props.error!}
-              onAcknowledge={props.onAcknowledgeError}
-              onRetry={props.onRetry}
             />
           </Show>
         </div>
